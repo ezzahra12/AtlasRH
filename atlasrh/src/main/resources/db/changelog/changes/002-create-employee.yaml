@@ -1,0 +1,66 @@
+
+databaseChangeLog:
+  - changeSet:
+      id: 002-create-employee
+      author: atlasrh
+      changes:
+        - createTable:
+            tableName: employee
+            columns:
+              - column:
+                  name: id
+                  type: BIGINT
+                  autoIncrement: true
+                  constraints:
+                    primaryKey: true
+                    nullable: false
+              - column:
+                  name: matricule
+                  type: VARCHAR(50)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: first_name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: last_name
+                  type: VARCHAR(100)
+                  constraints:
+                    nullable: false
+              - column:
+                  name: email
+                  type: VARCHAR(150)
+                  constraints:
+                    nullable: false
+                    unique: true
+              - column:
+                  name: position
+                  type: VARCHAR(100)
+              - column:
+                  name: hire_date
+                  type: DATE
+              - column:
+                  name: department_id
+                  type: BIGINT
+                  constraints:
+                    nullable: false
+              - column:
+                  name: manager_id
+                  type: BIGINT
+
+        - addForeignKeyConstraint:
+            baseTableName: employee
+            baseColumnNames: department_id
+            referencedTableName: department
+            referencedColumnNames: id
+            constraintName: fk_employee_department
+
+        - addForeignKeyConstraint:
+            baseTableName: employee
+            baseColumnNames: manager_id
+            referencedTableName: employee
+            referencedColumnNames: id
+            constraintName: fk_employee_manager
