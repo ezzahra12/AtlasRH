@@ -1,0 +1,18 @@
+services:
+  db:
+    image: postgres:16
+    container_name: atlasrh-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: atlasrh
+      POSTGRES_USER: atlasrh_user
+      POSTGRES_PASSWORD: atlasrh123
+    ports:
+      - "5434:5432"
+    volumes:
+      - atlasrh_pgdata:/var/lib/postgresql/data
+
+volumes:
+  atlasrh_pgdata:
+    external: true
+    name: 664eea7d127cf2e3fcdad90567fc1a5f0c05c5b59c8c590d6e740ea69bf21ce1
