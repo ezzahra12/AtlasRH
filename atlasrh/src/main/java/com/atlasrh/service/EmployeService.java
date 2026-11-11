@@ -1,5 +1,12 @@
 package com.atlasrh.service;
 
+import com.atlasrh.dto.AncienneteResponseDto;
+import com.atlasrh.dto.EmployeRequestDto;
+import com.atlasrh.dto.EmployeResponseDto;
+import com.atlasrh.exception.BadRequestException;
+import com.atlasrh.exception.ConflictException;
+import com.atlasrh.exception.NotFoundException;
+import com.atlasrh.mapper.EmployeMapper;
 import com.atlasrh.model.Departement;
 import com.atlasrh.model.Employe;
 import com.atlasrh.repository.DepartementRepository;
@@ -7,6 +14,8 @@ import com.atlasrh.repository.EmployeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.LocalDate;
+import java.time.Period;
 import java.util.List;
 
 @Service
@@ -23,96 +32,118 @@ public class EmployeService {
         this.departementRepository = departementRepository;
     }
 
-    public List<Employe> getAllEmployes() {
-        return employeRepository.findAll();
+    public List<EmployeResponseDto> getAllEmployes() {
+        return employeRepository.findAll().stream()
+                .map(EmployeMapper::toResponse)
+                .toList();
     }
 
-    public Employe getEmployeById(Long id) {
-        return employeRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Employé introuvable : " + id));
+    public EmployeResponseDto getEmployeById(Long id) {
+        return EmployeMapper.toResponse(findEmploye(id));
     }
 
-    public Employe createEmploye(Employe employe) {
-        if (employeRepository.findByMatricule(employe.getMatricule()).isPresent()) {
-            throw new RuntimeException("Ce matricule existe déjà.");
+    public EmployeResponseDto createEmploye(EmployeRequestDto dto) {
+        if (employeRepository.findByMatricule(dto.getMatricule()).isPresent()) {
+            throw new ConflictException("Ce matricule existe déjà.");
         }
 
-        if (employeRepository.findByEmail(employe.getEmail()).isPresent()) {
-            throw new RuntimeException("Cet email existe déjà.");
+        if (employeRepository.findByEmail(dto.getEmail()).isPresent()) {
+            throw new ConflictException("Cet email existe déjà.");
         }
 
-        Long departementId = employe.getDepartement().getId();
+        Employe employe = EmployeMapper.toEntity(dto);
+        employe.setDepartement(findDepartement(dto.getDepartementId()));
 
-        Departement departement = departementRepository.findById(departementId)
-                .orElseThrow(() ->
-                        new RuntimeException("Département introuvable : " + departementId));
-
-        employe.setDepartement(departement);
-
-        if (employe.getManager() != null && employe.getManager().getId() != null) {
-            Employe manager = getEmployeById(employe.getManager().getId());
-            employe.setManager(manager);
+        if (dto.getManagerId() != null) {
+            employe.setManager(findEmploye(dto.getManagerId()));
         } else {
             employe.setManager(null);
         }
 
-        return employeRepository.save(employe);
+        return EmployeMapper.toResponse(employeRepository.save(employe));
     }
 
-    public Employe updateEmploye(Long id, Employe employe) {
-        Employe existing = getEmployeById(id);
+    public EmployeResponseDto updateEmploye(Long id, EmployeRequestDto dto) {
+        Employe existing = findEmploye(id);
 
-        employeRepository.findByMatricule(employe.getMatricule())
+        employeRepository.findByMatricule(dto.getMatricule())
                 .filter(e -> !e.getId().equals(id))
                 .ifPresent(e -> {
-                    throw new RuntimeException("Ce matricule existe déjà.");
+                    throw new ConflictException("Ce matricule existe déjà.");
                 });
 
-        employeRepository.findByEmail(employe.getEmail())
+        employeRepository.findByEmail(dto.getEmail())
                 .filter(e -> !e.getId().equals(id))
                 .ifPresent(e -> {
-                    throw new RuntimeException("Cet email existe déjà.");
+                    throw new ConflictException("Cet email existe déjà.");
                 });
 
-        existing.setMatricule(employe.getMatricule());
-        existing.setNom(employe.getNom());
-        existing.setPrenom(employe.getPrenom());
-        existing.setEmail(employe.getEmail());
-        existing.setPoste(employe.getPoste());
-        existing.setDateEmbauche(employe.getDateEmbauche());
+        EmployeMapper.updateEntity(existing, dto);
+        existing.setDepartement(findDepartement(dto.getDepartementId()));
 
-        Long departementId = employe.getDepartement().getId();
-
-        Departement departement = departementRepository.findById(departementId)
-                .orElseThrow(() ->
-                        new RuntimeException("Département introuvable : " + departementId));
-
-        existing.setDepartement(departement);
-
-        if (employe.getManager() != null && employe.getManager().getId() != null) {
-            if (employe.getManager().getId().equals(id)) {
-                throw new RuntimeException("Un employé ne peut pas être son propre manager.");
+        if (dto.getManagerId() != null) {
+            if (dto.getManagerId().equals(id)) {
+                throw new BadRequestException(
+                        "Un employé ne peut pas être son propre manager.");
             }
 
-            existing.setManager(getEmployeById(employe.getManager().getId()));
+            existing.setManager(findEmploye(dto.getManagerId()));
         } else {
             existing.setManager(null);
         }
 
-        return employeRepository.save(existing);
+        return EmployeMapper.toResponse(employeRepository.save(existing));
     }
 
     public void deleteEmploye(Long id) {
-        Employe employe = getEmployeById(id);
+        Employe employe = findEmploye(id);
         employeRepository.delete(employe);
     }
 
-    public List<Employe> getEmployesByDepartement(Long departementId) {
-        return employeRepository.findByDepartementId(departementId);
+    public List<EmployeResponseDto> getEmployesByDepartement(Long departementId) {
+        return employeRepository.findByDepartementId(departementId).stream()
+                .map(EmployeMapper::toResponse)
+                .toList();
     }
 
-    public List<Employe> getEmployesByManager(Long managerId) {
-        return employeRepository.findByManagerId(managerId);
+    public List<EmployeResponseDto> getEmployesByManager(Long managerId) {
+        return employeRepository.findByManagerId(managerId).stream()
+                .map(EmployeMapper::toResponse)
+                .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public AncienneteResponseDto getAnciennete(Long id) {
+        Employe employe = findEmploye(id);
+
+        if (employe.getDateEmbauche() == null) {
+            throw new ConflictException(
+                    "Cet employé n'a pas de date d'embauche.");
+        }
+
+        Period anciennete = Period.between(
+                employe.getDateEmbauche(), LocalDate.now());
+
+        AncienneteResponseDto dto = new AncienneteResponseDto();
+        dto.setAnnees(anciennete.getYears());
+        dto.setMois(anciennete.getMonths());
+        dto.setDateEmbauche(employe.getDateEmbauche());
+        return dto;
+    }
+
+    private Employe findEmploye(Long id) {
+        return employeRepository.findById(id)
+                .orElseThrow(() ->
+                        new NotFoundException("Employé introuvable : " + id));
+    }
+
+    private Departement findDepartement(Long id) {
+        if (id == null) {
+            throw new BadRequestException("Le département est obligatoire.");
+        }
+
+        return departementRepository.findById(id)
+                .orElseThrow(() ->
+                        new NotFoundException("Département introuvable : " + id));
     }
 }

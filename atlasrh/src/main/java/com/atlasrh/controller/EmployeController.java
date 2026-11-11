@@ -1,8 +1,12 @@
-
 package com.atlasrh.controller;
 
-import com.atlasrh.model.Employe;
+import com.atlasrh.dto.AncienneteResponseDto;
+import com.atlasrh.dto.EmployeRequestDto;
+import com.atlasrh.dto.EmployeResponseDto;
+import com.atlasrh.dto.SoldeResponseDto;
 import com.atlasrh.service.EmployeService;
+import com.atlasrh.service.LeaveRequestService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -12,31 +16,36 @@ import java.util.List;
 public class EmployeController {
 
     private final EmployeService employeService;
+    private final LeaveRequestService leaveRequestService;
 
-    public EmployeController(EmployeService employeService) {
+    public EmployeController(
+            EmployeService employeService,
+            LeaveRequestService leaveRequestService) {
         this.employeService = employeService;
+        this.leaveRequestService = leaveRequestService;
     }
 
     @GetMapping
-    public List<Employe> getAllEmployes() {
+    public List<EmployeResponseDto> getAllEmployes() {
         return employeService.getAllEmployes();
     }
 
     @GetMapping("/{id}")
-    public Employe getEmployeById(@PathVariable Long id) {
+    public EmployeResponseDto getEmployeById(@PathVariable Long id) {
         return employeService.getEmployeById(id);
     }
 
     @PostMapping
-    public Employe createEmploye(@RequestBody Employe employe) {
-        return employeService.createEmploye(employe);
+    public EmployeResponseDto createEmploye(
+            @Valid @RequestBody EmployeRequestDto dto) {
+        return employeService.createEmploye(dto);
     }
 
     @PutMapping("/{id}")
-    public Employe updateEmploye(
+    public EmployeResponseDto updateEmploye(
             @PathVariable Long id,
-            @RequestBody Employe employe) {
-        return employeService.updateEmploye(id, employe);
+            @Valid @RequestBody EmployeRequestDto dto) {
+        return employeService.updateEmploye(id, dto);
     }
 
     @DeleteMapping("/{id}")
@@ -45,14 +54,24 @@ public class EmployeController {
     }
 
     @GetMapping("/departement/{departementId}")
-    public List<Employe> getEmployesByDepartement(
+    public List<EmployeResponseDto> getEmployesByDepartement(
             @PathVariable Long departementId) {
         return employeService.getEmployesByDepartement(departementId);
     }
 
     @GetMapping("/manager/{managerId}")
-    public List<Employe> getEmployesByManager(
+    public List<EmployeResponseDto> getEmployesByManager(
             @PathVariable Long managerId) {
         return employeService.getEmployesByManager(managerId);
+    }
+
+    @GetMapping("/{id}/soldes-conges")
+    public List<SoldeResponseDto> getSoldesConges(@PathVariable Long id) {
+        return leaveRequestService.getSoldesConges(id);
+    }
+
+    @GetMapping("/{id}/anciennete")
+    public AncienneteResponseDto getAnciennete(@PathVariable Long id) {
+        return employeService.getAnciennete(id);
     }
 }
