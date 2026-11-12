@@ -1,0 +1,6 @@
+﻿.idea/
+atlasrh/target/
+atlasrh/.idea/
+atlasrh/.smarttomcat/
+*.iml
+.env
