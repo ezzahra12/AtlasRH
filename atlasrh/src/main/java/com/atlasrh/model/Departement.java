@@ -2,6 +2,8 @@ package com.atlasrh.model;
 
 import jakarta.persistence.*;
 
+import java.util.List;
+
 @Entity
 @Table(name = "department")
 public class Departement {
@@ -15,6 +17,9 @@ public class Departement {
 
     @Column(length = 500)
     private String description;
+@OneToMany(mappedBy = "departement")
+    private List<Employe> employes;
+
 
     public Departement() {
     }
@@ -34,6 +39,10 @@ public class Departement {
 
     public String getNom() {
         return nom;
+    }
+
+    public List<Employe> getEmployes() {
+        return employes;
     }
 
     public void setNom(String nom) {
