@@ -442,3 +442,4 @@ src/test/java/com/atlasrh/      # Tests unitaires (JUnit 5 + Mockito) et MockMvc
 compose.yaml                     # Conteneur PostgreSQL 16 (port hôte 5434)
 pom.xml                          # Dépendances Maven
 ```
+![img.png](img.png)
