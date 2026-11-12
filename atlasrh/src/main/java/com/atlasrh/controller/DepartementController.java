@@ -1,8 +1,9 @@
-
 package com.atlasrh.controller;
 
-import com.atlasrh.model.Departement;
+import com.atlasrh.dto.DepartementRequestDto;
+import com.atlasrh.dto.DepartementResponseDto;
 import com.atlasrh.service.DepartementService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,20 +19,21 @@ public class DepartementController {
     }
 
     @GetMapping
-    public List<Departement> getAllDepartements() {
+    public List<DepartementResponseDto> getAllDepartements() {
         return departementService.getAllDepartements();
     }
 
     @PostMapping
-    public Departement createDepartement(@RequestBody Departement departement) {
-        return departementService.createDepartement(departement);
+    public DepartementResponseDto createDepartement(
+            @Valid @RequestBody DepartementRequestDto dto) {
+        return departementService.createDepartement(dto);
     }
 
     @PutMapping("/{id}")
-    public Departement updateDepartement(
+    public DepartementResponseDto updateDepartement(
             @PathVariable Long id,
-            @RequestBody Departement departement) {
-        return departementService.updateDepartement(id, departement);
+            @Valid @RequestBody DepartementRequestDto dto) {
+        return departementService.updateDepartement(id, dto);
     }
 
     @DeleteMapping("/{id}")

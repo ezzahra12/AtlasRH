@@ -1,6 +1,11 @@
-
 package com.atlasrh.service;
 
+import com.atlasrh.dto.ContratRequestDto;
+import com.atlasrh.dto.ContratResponseDto;
+import com.atlasrh.exception.BadRequestException;
+import com.atlasrh.exception.ConflictException;
+import com.atlasrh.exception.NotFoundException;
+import com.atlasrh.mapper.ContratMapper;
 import com.atlasrh.model.Contrat;
 import com.atlasrh.model.Employe;
 import com.atlasrh.repository.ContratRepository;
@@ -25,77 +30,85 @@ public class ContratService {
         this.employeRepository = employeRepository;
     }
 
-    public List<Contrat> getAllContrats() {
-        return contratRepository.findAll();
+    public List<ContratResponseDto> getAllContrats() {
+        return contratRepository.findAll().stream()
+                .map(ContratMapper::toResponse)
+                .toList();
     }
 
-    public Contrat getContratById(Long id) {
-        return contratRepository.findById(id)
-                .orElseThrow(() ->
-                        new RuntimeException("Contrat introuvable : " + id));
+    public ContratResponseDto getContratById(Long id) {
+        return ContratMapper.toResponse(findContrat(id));
     }
 
-    public Contrat createContrat(Contrat contrat) {
-        if (contrat.getType() == null ||
+    public ContratResponseDto createContrat(ContratRequestDto dto) {
+        if (dto.getType() == null ||
                 !List.of("CDI", "CDD", "STAGE")
-                        .contains(contrat.getType().toUpperCase())) {
-            throw new RuntimeException(
+                        .contains(dto.getType().toUpperCase())) {
+            throw new BadRequestException(
                     "Le type doit être CDI, CDD ou STAGE.");
         }
 
-        if (contrat.getDateDebut() == null) {
-            throw new RuntimeException(
+        if (dto.getDateDebut() == null) {
+            throw new BadRequestException(
                     "La date de début est obligatoire.");
         }
 
-        if (contrat.getSalaireBrut() == null ||
-                contrat.getSalaireBrut().signum() < 0) {
-            throw new RuntimeException(
+        if (dto.getSalaireBrut() == null ||
+                dto.getSalaireBrut().signum() < 0) {
+            throw new BadRequestException(
                     "Le salaire brut doit être positif ou nul.");
         }
 
-        if (contrat.getDateFin() != null &&
-                contrat.getDateFin().isBefore(contrat.getDateDebut())) {
-            throw new RuntimeException(
+        if (dto.getDateFin() != null &&
+                dto.getDateFin().isBefore(dto.getDateDebut())) {
+            throw new BadRequestException(
                     "La date de fin doit être après la date de début.");
         }
 
-        if (contrat.getEmploye() == null ||
-                contrat.getEmploye().getId() == null) {
-            throw new RuntimeException(
+        if (dto.getEmployeId() == null) {
+            throw new BadRequestException(
                     "L'identifiant de l'employé est obligatoire.");
         }
 
         Employe employe = employeRepository
-                .findById(contrat.getEmploye().getId())
+                .findById(dto.getEmployeId())
                 .orElseThrow(() ->
-                        new RuntimeException("Employé introuvable."));
+                        new NotFoundException("Employé introuvable."));
 
+        Contrat contrat = ContratMapper.toEntity(dto);
         contrat.setEmploye(employe);
-        contrat.setType(contrat.getType().toUpperCase());
+        contrat.setType(dto.getType().toUpperCase());
 
-        return contratRepository.save(contrat);
+        return ContratMapper.toResponse(contratRepository.save(contrat));
     }
 
-    public List<Contrat> getHistoriqueEmploye(Long employeId) {
+    public List<ContratResponseDto> getHistoriqueEmploye(Long employeId) {
         if (!employeRepository.existsById(employeId)) {
-            throw new RuntimeException("Employé introuvable.");
+            throw new NotFoundException("Employé introuvable.");
         }
 
         return contratRepository
-                .findByEmployeIdOrderByDateDebutDesc(employeId);
+                .findByEmployeIdOrderByDateDebutDesc(employeId).stream()
+                .map(ContratMapper::toResponse)
+                .toList();
     }
 
-    public Contrat terminerContrat(Long id) {
-        Contrat contrat = getContratById(id);
+    public ContratResponseDto terminerContrat(Long id) {
+        Contrat contrat = findContrat(id);
 
         if (contrat.getDateFin() != null) {
-            throw new RuntimeException(
+            throw new ConflictException(
                     "Ce contrat est déjà terminé.");
         }
 
         contrat.setDateFin(LocalDate.now());
 
-        return contratRepository.save(contrat);
+        return ContratMapper.toResponse(contratRepository.save(contrat));
+    }
+
+    private Contrat findContrat(Long id) {
+        return contratRepository.findById(id)
+                .orElseThrow(() ->
+                        new NotFoundException("Contrat introuvable : " + id));
     }
 }

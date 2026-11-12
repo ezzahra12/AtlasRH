@@ -1,8 +1,9 @@
-
 package com.atlasrh.controller;
 
-import com.atlasrh.model.Contrat;
+import com.atlasrh.dto.ContratRequestDto;
+import com.atlasrh.dto.ContratResponseDto;
 import com.atlasrh.service.ContratService;
+import jakarta.validation.Valid;
 import org.springframework.web.bind.annotation.*;
 
 import java.util.List;
@@ -18,28 +19,29 @@ public class ContratController {
     }
 
     @GetMapping
-    public List<Contrat> getAllContrats() {
+    public List<ContratResponseDto> getAllContrats() {
         return contratService.getAllContrats();
     }
 
     @GetMapping("/{id}")
-    public Contrat getContratById(@PathVariable Long id) {
+    public ContratResponseDto getContratById(@PathVariable Long id) {
         return contratService.getContratById(id);
     }
 
     @PostMapping
-    public Contrat createContrat(@RequestBody Contrat contrat) {
-        return contratService.createContrat(contrat);
+    public ContratResponseDto createContrat(
+            @Valid @RequestBody ContratRequestDto dto) {
+        return contratService.createContrat(dto);
     }
 
     @GetMapping("/employe/{employeId}")
-    public List<Contrat> getHistoriqueEmploye(
+    public List<ContratResponseDto> getHistoriqueEmploye(
             @PathVariable Long employeId) {
         return contratService.getHistoriqueEmploye(employeId);
     }
 
     @PatchMapping("/{id}/terminer")
-    public Contrat terminerContrat(@PathVariable Long id) {
+    public ContratResponseDto terminerContrat(@PathVariable Long id) {
         return contratService.terminerContrat(id);
     }
 }
