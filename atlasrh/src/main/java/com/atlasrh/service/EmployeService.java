@@ -13,10 +13,12 @@ import com.atlasrh.repository.DepartementRepository;
 import com.atlasrh.repository.EmployeRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.jta.ManagedTransactionAdapter;
 
 import java.time.LocalDate;
 import java.time.Period;
 import java.util.List;
+import java.util.stream.Collectors;
 
 @Service
 @Transactional
@@ -37,6 +39,11 @@ public class EmployeService {
                 .map(EmployeMapper::toResponse)
                 .toList();
     }
+
+
+
+
+
 
     public EmployeResponseDto getEmployeById(Long id) {
         return EmployeMapper.toResponse(findEmploye(id));
@@ -62,6 +69,7 @@ public class EmployeService {
 
         return EmployeMapper.toResponse(employeRepository.save(employe));
     }
+
 
     public EmployeResponseDto updateEmploye(Long id, EmployeRequestDto dto) {
         Employe existing = findEmploye(id);
