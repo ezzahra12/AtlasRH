@@ -1,0 +1,6 @@
+spring:
+  datasource:
+    # @ServiceConnection supplies the real URL. Without it, fail before connecting.
+    url: jdbc:invalid:no-test-container
+  jpa:
+    show-sql: false
