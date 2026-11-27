@@ -5,6 +5,7 @@ import com.atlasrh.dto.LeaveRequestCreateDto;
 import com.atlasrh.dto.LeaveRequestResponseDto;
 import com.atlasrh.dto.RefusRequestDto;
 import com.atlasrh.dto.SoldeResponseDto;
+import com.atlasrh.exception.NotFoundException;
 import com.atlasrh.model.Employe;
 import com.atlasrh.model.LeaveRequest;
 import com.atlasrh.model.LeaveType;
@@ -29,6 +30,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.verifyNoInteractions;
 
 @ExtendWith(MockitoExtension.class)
 public class LeaveRequestServiceTest {
@@ -429,5 +433,62 @@ public class LeaveRequestServiceTest {
                 () -> service.getSoldesConges(1L));
 
         assertEquals("Employé introuvable : 1", erreur.getMessage());
+    }
+
+    @Test
+    void rejectsEndDateBeforeStartDateWithoutQueryingRepositories() {
+        // Given
+        dto.setDateFin(lundi.minusDays(1));
+
+        // When / Then
+        var error = assertThrows(IllegalArgumentException.class, () -> service.create(dto));
+        assertEquals("La date de fin doit être après la date de début.", error.getMessage());
+        verifyNoInteractions(employeRepository, leaveTypeRepository, leaveRequestRepository);
+    }
+
+    @Test
+    void allowsRequestThatUsesExactlyTheRemainingBalance() {
+        // Given
+        mockEmployeEtType();
+        type.setJoursParAn(5);
+        int year = lundi.getYear();
+        when(leaveRequestRepository.findByEmployeIdAndTypeCongeIdAndStatusAndDateDebutBetween(
+                1L, 2L, "ACCEPTEE", LocalDate.of(year, 1, 1), LocalDate.of(year, 12, 31)))
+                .thenReturn(List.of());
+        when(leaveRequestRepository.save(any(LeaveRequest.class))).thenAnswer(call -> call.getArgument(0));
+
+        // When
+        var result = service.create(dto);
+
+        // Then
+        assertEquals(5L, result.getNbJoursOuvres());
+        assertEquals("EN_ATTENTE", result.getStatus());
+        verify(leaveRequestRepository).save(any(LeaveRequest.class));
+    }
+
+    @Test
+    void rejectsCreationWhenLeaveTypeDoesNotExist() {
+        // Given
+        when(employeRepository.findById(1L)).thenReturn(Optional.of(employe));
+        when(leaveTypeRepository.findById(2L)).thenReturn(Optional.empty());
+
+        // When / Then
+        var error = assertThrows(NotFoundException.class, () -> service.create(dto));
+        assertEquals("Type de congé introuvable : 2", error.getMessage());
+        verifyNoInteractions(leaveRequestRepository);
+    }
+
+    @Test
+    void rejectsRefusalOfAlreadyApprovedRequestWithoutSaving() {
+        // Given
+        LeaveRequest approved = demande(lundi, lundi.plusDays(4), "ACCEPTEE");
+        when(leaveRequestRepository.findById(10L)).thenReturn(Optional.of(approved));
+
+        // When / Then
+        var error = assertThrows(IllegalStateException.class,
+                () -> service.refuser(10L, refus(5L, "Too late")));
+        assertEquals("Seules les demandes en attente peuvent être refusées.", error.getMessage());
+        assertEquals("ACCEPTEE", approved.getStatus());
+        verify(leaveRequestRepository, never()).save(any());
     }
 }

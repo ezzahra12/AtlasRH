@@ -20,6 +20,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.when;
+import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.never;
 
 @ExtendWith(MockitoExtension.class)
 public class LeaveTypeServiceTest {
@@ -134,5 +136,34 @@ public class LeaveTypeServiceTest {
         when(repository.findAll()).thenReturn(List.of(new LeaveType(), new LeaveType()));
 
         assertEquals(2, service.getAll().size());
+    }
+
+    @Test
+    void deletesExistingLeaveType() {
+
+        LeaveType type = new LeaveType();
+        type.setId(2L);
+        when(repository.findById(2L)).thenReturn(Optional.of(type));
+
+
+        service.delete(2L);
+
+
+        verify(repository).delete(type);
+    }
+
+    @Test
+    void rejectsNegativeQuotaOnUpdateWithoutSaving() {
+        // Given
+        LeaveType existing = new LeaveType();
+        existing.setId(2L);
+        when(repository.findById(2L)).thenReturn(Optional.of(existing));
+        LeaveTypeRequestDto request = requeteValide();
+        request.setJoursParAn(-1);
+
+
+        var error = assertThrows(BadRequestException.class, () -> service.update(2L, request));
+        assertEquals("Le nombre de jours doit être positif ou nul.", error.getMessage());
+        verify(repository, never()).save(any());
     }
 }
