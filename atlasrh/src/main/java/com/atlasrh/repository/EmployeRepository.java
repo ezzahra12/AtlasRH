@@ -1,4 +1,3 @@
-
 package com.atlasrh.repository;
 
 import com.atlasrh.model.Employe;
