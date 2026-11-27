@@ -29,7 +29,8 @@ l'ancienneté des employés.
 | Liquibase | Création et versionnement du schéma de base de données |
 | Jakarta Validation (`@Valid`, `@NotBlank`...) | Validation des entrées |
 | springdoc-openapi 3.0.3 | Documentation OpenAPI 3 et interface Swagger UI |
-| JUnit 5 + Mockito | Tests unitaires |
+| JUnit Jupiter (6.0.3) + Mockito + AssertJ | Tests et assertions |
+| MockMvc, Testcontainers (PostgreSQL 16), JaCoCo | Tests HTTP, base jetable et couverture |
 | Maven (wrapper `mvnw`) | Build |
 
 ## Prérequis
@@ -396,26 +397,63 @@ Le titre et la description visibles dans Swagger sont configurés dans
 
 ## Tests
 
-Lancer toute la suite (la base PostgreSQL doit être démarrée pour le test de contexte) :
+La suite combine les tests unitaires des services (Mockito), les tests des mappers et du calcul
+des jours ouvrés, les tests des cinq contrôleurs (`@WebMvcTest` et MockMvc, services simulés),
+les tests des repositories (`@DataJpaTest`) et les parcours HTTP complets (`@SpringBootTest`
+et MockMvc, services et repositories réels).
+
+Le moteur JUnit Jupiter 6.0.3 est celui géré par Spring Boot 4.0.8 et fonctionne sur Java 17.
+JUnit Jupiter 5.14.3 n'est pas compatible avec l'extension Spring Test de cette version.
+
+Démarrer Docker, puis lancer depuis la racine du projet :
 
 ```bash
-.\mvnw.cmd test        # Windows (PowerShell)
-./mvnw test            # Linux / macOS
+mvn test          # toute la suite, intégrations incluses
+mvn clean verify  # toute la suite et rapports JaCoCo
 ```
 
-78 tests au total :
+Remplacer `mvn` par `./mvnw` (Linux/macOS) ou `.\mvnw.cmd` (Windows) si Maven n'est pas installé.
+Le rapport HTML est `target/site/jacoco/index.html`. Le rapport XML utilisé par SonarQube
+est `target/site/jacoco/jacoco.xml` ; les détails par classe sont aussi disponibles en CSV.
 
-| Classe de test | Nombre | Ce qui est vérifié |
-|---|---|---|
-| `EmployeServiceTest` | 6 | CRUD employés, doublons, ancienneté |
-| `DepartementServiceTest` | 6 | CRUD départements, introuvable |
-| `ContratServiceTest` | 11 | CRUD contrats, validations, historique, fin de contrat |
-| `LeaveTypeServiceTest` | 8 | CRUD types de congés, doublons, validations |
-| `LeaveRequestServiceTest` | 19 | Création, chevauchement, solde, décisions, annulation, soldes |
-| `JoursOuvresUtilTest` | 4 | Calcul des jours ouvrés (week-ends, bornes) |
-| `GlobalExceptionHandlerTest` | 7 | Statuts HTTP 400/403/404/409/500 et format d'erreur |
-| `*MapperTest` (5 classes) | 16 | Mapping entités/DTO, nom complet, jours ouvrés |
-| `AtlasrhApplicationTests` | 1 | Démarrage du contexte Spring complet avec la vraie base |
+Résultats mesurés avec `mvn clean verify` (Java 17) : **149 tests réussis**, aucun échec,
+aucune erreur, aucun test ignoré. JaCoCo : **94,70 % des lignes** (768/811), **94,22 % des
+instructions** (2 526/2 681) et **82,81 % des branches** (106/128). Les classes les moins
+couvertes en lignes sont `AtlasrhApplication` (33,33 %, méthode `main` non exécutée),
+`Departement` (68,75 %), `EmployeService` (82,26 %) et `LeaveRequestService` (84,96 %).
+
+### Intégration et isolation PostgreSQL
+
+```bash
+mvn "-Dtest=AtlasRhIntegrationTest,AtlasRhRepositoryTest,AtlasrhApplicationTests" test
+```
+
+Le profil `test` utilise `@ServiceConnection` pour connecter Spring et Liquibase à un conteneur
+PostgreSQL 16 par contexte : base `atlasrh_test`, port hôte dynamique et aucun montage du volume
+de développement. Sans conteneur, la suite échoue au démarrage : l'URL de secours du profil est
+invalide. Il n'est pas nécessaire de lancer `docker compose up`. `@DataJpaTest` annule ses
+transactions ; les tests HTTP vérifient les écritures validées en SQL puis nettoient leurs données.
+
+### Écarts constatés par rapport au brief V2
+
+- Les créations renvoient actuellement `200 OK`, et non `201 Created`.
+- L'unicité d'un contrat en cours par employé n'est contrôlée ni par le service ni par le schéma.
+- La suppression d'un département occupé est refusée par la clé étrangère PostgreSQL ; l'API
+  renvoie `500`. Le test vérifie la cause et la conservation du département et de ses employés.
+
+### SonarQube local
+
+1. Démarrer une instance locale (par exemple `docker run --rm --name atlasrh-sonar -p 127.0.0.1:9000:9000 sonarqube:community` pour une instance de démonstration).
+2. Ouvrir <http://localhost:9000>, créer un projet de clé `atlasrh` et générer un jeton d'analyse. Charger ce jeton dans la variable d'environnement `SONAR_TOKEN` hors du dépôt.
+3. Exécuter cette commande depuis la racine (le scanner importe le XML JaCoCo produit par `verify`) :
+
+```bash
+mvn clean verify org.sonarsource.scanner.maven:sonar-maven-plugin:5.3.0.6276:sonar "-Dsonar.host.url=http://localhost:9000" "-Dsonar.projectKey=atlasrh" "-Dsonar.qualitygate.wait=true"
+```
+
+Consulter **Issues** et **Quality Gate** dans le tableau de bord pour vérifier la fiabilité,
+la sécurité, la maintenabilité et la couverture. L'instance locale était indisponible lors
+de la vérification : aucune analyse ni validation du Quality Gate n'a été obtenue.
 
 ## Structure du projet
 
@@ -438,7 +476,7 @@ src/main/resources/
 ├── application.yaml            # Configuration (datasource, port 8081, springdoc)
 └── db/changelog/               # Changesets Liquibase (schéma de la base)
 
-src/test/java/com/atlasrh/      # Tests unitaires (JUnit 5 + Mockito) et MockMvc
+src/test/java/com/atlasrh/      # Tests unitaires, MockMvc, JPA et intégration
 compose.yaml                     # Conteneur PostgreSQL 16 (port hôte 5434)
 pom.xml                          # Dépendances Maven
 ```
